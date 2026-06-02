@@ -14,5 +14,11 @@ export default async function serverlessHandler(req: Request, res: Response) {
     res.status(500).json({ error: 'Server module failed to load', details: 'Check Vercel function logs' });
     return;
   }
-  handler(req, res);
+
+  // Wait for Express to finish sending the response
+  await new Promise<void>((resolve, reject) => {
+    res.on('finish', resolve);
+    res.on('error', reject);
+    handler!(req, res);
+  });
 }

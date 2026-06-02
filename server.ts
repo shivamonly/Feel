@@ -1,8 +1,5 @@
 import express, { Request, Response } from "express";
-import path from "path";
 import dotenv from "dotenv";
-import { GoogleGenAI } from "@google/genai";
-import { XMLParser } from "fast-xml-parser";
 
 dotenv.config();
 
@@ -82,16 +79,21 @@ function parseISO8601Duration(dur: string): number {
 }
 
 // ── YouTube search via Gemini API (fallback) ──
-let genAI: GoogleGenAI | null = null;
-function getGenAI() {
+let _GoogleGenAI: any = null;
+let genAI: any = null;
+async function getGenAI() {
   if (!genAI && process.env.GEMINI_API_KEY) {
-    genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    if (!_GoogleGenAI) {
+      const mod = await import('@google/genai');
+      _GoogleGenAI = mod.GoogleGenAI;
+    }
+    genAI = new _GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   }
   return genAI;
 }
 
 async function searchYouTubeViaGemini(query: string): Promise<any[]> {
-  const ai = getGenAI();
+  const ai = await getGenAI();
   if (!ai) return [];
 
   const prompt = `You are a YouTube search API. Search for "${query}" and return ONLY a valid JSON array of exactly 5 results. No markdown, no code blocks, no explanation. Each object in the array must have these exact fields: "title" (string), "artist" (string - channel name), "videoId" (string - YouTube video ID), "duration" (number - approximate seconds), "coverUrl" (string - "https://img.youtube.com/vi/THE_VIDEO_ID/hqdefault.jpg"). Example: [{"title":"Example Song","artist":"Channel Name","videoId":"dQw4w9WgXcQ","duration":212,"coverUrl":"https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg"}]`;
@@ -193,7 +195,18 @@ function parsePodcastDuration(dur: any): number {
 }
 
 // Podcast search API route — uses iTunes Search + RSS feeds for audio streams
-const rssParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' });
+let _XMLParser: any = null;
+let _rssParser: any = null;
+async function getRssParser() {
+  if (!_rssParser) {
+    if (!_XMLParser) {
+      const mod = await import('fast-xml-parser');
+      _XMLParser = mod.XMLParser;
+    }
+    _rssParser = new _XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' });
+  }
+  return _rssParser;
+}
 const podcastCache = new Map<string, { results: any[]; ts: number }>();
 const CACHE_TTL = 30 * 60 * 1000; // 30 min
 
@@ -209,6 +222,7 @@ app.post("/api/podcasts/search", async (req: Request, res: Response) => {
   }
 
   try {
+    const parser = await getRssParser();
     const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=podcast&entity=podcast&limit=12`;
     const itRes = await fetch(itunesUrl);
     const itData = await itRes.json();
@@ -230,7 +244,7 @@ app.post("/api/podcasts/search", async (req: Request, res: Response) => {
               headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PodcastPlayer/1.0)' },
             });
             const xml = await feedRes.text();
-            const parsed = rssParser.parse(xml);
+            const parsed = parser.parse(xml);
             const channel = parsed.rss?.channel || parsed.feed || null;
             if (!channel) return null;
 
@@ -298,6 +312,7 @@ export default app;
 async function startServer() {
   const PORT = parseInt(process.env.PORT || '3000', 10);
 
+  const path = await import('path');
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({

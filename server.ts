@@ -26,20 +26,41 @@ app.post("/api/youtube/search", async (req: Request, res: Response) => {
 
   const ai = getGenAI();
   if (!ai) {
+    console.log("YouTube search failed: GEMINI_API_KEY not set");
     return res.json({ results: [], live: false, error: "GEMINI_API_KEY not configured" });
   }
 
   try {
-    const prompt = `Search YouTube for "${query}" and return exactly 5 results as a JSON array. Each item must have: title (string), artist (string - channel name), videoId (string), duration (number - seconds), coverUrl (string - "https://img.youtube.com/vi/{videoId}/hqdefault.jpg"). Return ONLY the JSON array, no markdown, no code blocks.`;
+    const prompt = `You are a YouTube search API. Search for "${query}" and return ONLY a valid JSON array of exactly 5 results. No markdown, no code blocks, no explanation. Each object in the array must have these exact fields: "title" (string), "artist" (string - channel name), "videoId" (string - YouTube video ID), "duration" (number - approximate seconds), "coverUrl" (string - "https://img.youtube.com/vi/THE_VIDEO_ID/hqdefault.jpg"). Example: [{"title":"Example Song","artist":"Channel Name","videoId":"dQw4w9WgXcQ","duration":212,"coverUrl":"https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg"}]`;
 
     const response = await ai.models.generateContent({
       model: "gemini-2.0-flash",
       contents: prompt,
     });
 
-    const text = response.text || '';
-    const cleanJson = text.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
-    let results = JSON.parse(cleanJson);
+    let text = '';
+    if (response.text) {
+      text = response.text;
+    } else if (response.candidates?.[0]?.content?.parts?.[0]?.text) {
+      text = response.candidates[0].content.parts[0].text;
+    }
+
+    if (!text) {
+      console.log(`YouTube search: empty response from Gemini for "${query}"`);
+      return res.json({ results: [], live: false });
+    }
+
+    const cleanJson = text
+      .replace(/```json\s*/g, '')
+      .replace(/```\s*/g, '')
+      .replace(/```/g, '')
+      .trim();
+
+    const start = cleanJson.indexOf('[');
+    const end = cleanJson.lastIndexOf(']');
+    const jsonStr = start !== -1 && end > start ? cleanJson.substring(start, end + 1) : cleanJson;
+
+    let results = JSON.parse(jsonStr);
 
     if (!Array.isArray(results)) {
       throw new Error('Gemini did not return an array');

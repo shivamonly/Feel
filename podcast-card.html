@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Podcast Discovery Card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Sora:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #050505;
+  font-family: 'Sora', sans-serif;
+  padding: 1rem;
+}
+
+.card {
+  --accent: #EAB308;
+  --accent-hover: #FACC15;
+  --text-heading: #F5F5F5;
+  --text-body: #A3A3A3;
+  --bg-depth: #0c0c0c;
+
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  padding: 2.25rem;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #0c0c0c 0%, #151515 45%, #0e0e0e 100%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow:
+    0 30px 60px -15px rgba(0, 0, 0, 0.9),
+    0 0 50px rgba(234, 179, 8, 0.04);
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(12px);
+  animation: cardIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes cardIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Ambient glow */
+.card::before {
+  content: '';
+  position: absolute;
+  top: -80px;
+  right: -80px;
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(circle, rgba(234, 179, 8, 0.07) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Subtle grain overlay */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 128px 128px;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+}
+
+/* === Waveform === */
+.waveform {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 52px;
+  margin-bottom: 1.5rem;
+}
+
+.waveform span {
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to top, transparent 30%, rgba(234, 179, 8, 0.35));
+  transform-origin: bottom;
+  animation: wave 1.8s ease-in-out infinite;
+}
+
+.waveform span:nth-child(1)  { height:  8px; animation-delay: 0.00s; }
+.waveform span:nth-child(2)  { height: 14px; animation-delay: 0.08s; }
+.waveform span:nth-child(3)  { height: 22px; animation-delay: 0.16s; }
+.waveform span:nth-child(4)  { height: 32px; animation-delay: 0.24s; }
+.waveform span:nth-child(5)  { height: 40px; animation-delay: 0.32s; }
+.waveform span:nth-child(6)  { height: 48px; animation-delay: 0.40s; }
+.waveform span:nth-child(7)  { height: 52px; animation-delay: 0.48s; }
+.waveform span:nth-child(8)  { height: 48px; animation-delay: 0.56s; }
+.waveform span:nth-child(9)  { height: 40px; animation-delay: 0.64s; }
+.waveform span:nth-child(10) { height: 32px; animation-delay: 0.72s; }
+.waveform span:nth-child(11) { height: 22px; animation-delay: 0.80s; }
+.waveform span:nth-child(12) { height: 14px; animation-delay: 0.88s; }
+.waveform span:nth-child(13) { height: 10px; animation-delay: 0.96s; }
+
+@keyframes wave {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.55); }
+}
+
+/* === Tag === */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 1rem;
+}
+
+.tag::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+/* === Heading === */
+.card h2 {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-heading);
+  margin-bottom: 0.75rem;
+}
+
+/* === Subtext === */
+.card p {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--text-body);
+  margin-bottom: 1.75rem;
+}
+
+/* === Button === */
+.card button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.8125rem 1.75rem;
+  border: none;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #0A0A0A;
+  font-family: 'Sora', sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background 0.25s ease,
+    box-shadow 0.3s ease,
+    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card button:hover {
+  background: var(--accent-hover);
+  box-shadow: 0 0 32px rgba(234, 179, 8, 0.3);
+  transform: translateY(-2px);
+}
+
+.card button:active {
+  transform: translateY(0);
+  transition-duration: 0.1s;
+}
+
+/* Button arrow */
+.card button::after {
+  content: '→';
+  font-size: 1.1em;
+  transition: transform 0.25s ease;
+}
+
+.card button:hover::after {
+  transform: translateX(3px);
+}
+
+@media (max-width: 420px) {
+  .card {
+    padding: 1.75rem;
+  }
+
+  .card h2 {
+    font-size: 1.3rem;
+  }
+}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="waveform" aria-hidden="true">
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+      <span></span>
+    </div>
+
+    <div class="tag">Podcasts</div>
+
+    <h2>Explore Podcasts<br />&amp; Stories</h2>
+
+    <p>Discover fresh episodes and trending shows</p>
+
+    <button>Discover Podcasts</button>
+  </div>
+</body>
+</html>

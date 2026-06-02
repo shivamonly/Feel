@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Music Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Inter', sans-serif;
+  background: #0a0a0c;
+  overflow: hidden;
+}
+
+/* === Background === */
+.bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse at 30% 25%, rgba(40, 40, 50, 0.3) 0%, transparent 50%),
+    radial-gradient(ellipse at 70% 75%, rgba(30, 30, 40, 0.2) 0%, transparent 50%),
+    linear-gradient(165deg, #0d0d10 0%, #08080a 50%, #0f0f12 100%);
+}
+
+.bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+  opacity: 0.012;
+  pointer-events: none;
+}
+
+/* === Wrapper === */
+.wrapper {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  width: 100%;
+}
+
+/* === Card === */
+.card {
+  width: 100%;
+  max-width: 360px;
+  background: #121214;
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.015) inset;
+  padding: 20px 20px 18px;
+  opacity: 0;
+  transform: translateY(14px);
+  animation: in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes in {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* === Top edge glow === */
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 20px; right: 20px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.04), transparent);
+}
+
+/* === Album art === */
+.art-wrap {
+  position: relative;
+  margin-bottom: 18px;
+}
+
+.art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #1a1a1e;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.03);
+  pointer-events: none;
+}
+
+/* === Track info === */
+.info {
+  margin-bottom: 0;
+  padding: 0 2px;
+}
+
+.info-label {
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.18);
+  margin-bottom: 4px;
+}
+
+.info-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.info-artist {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.25);
+  margin-top: 1px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* === Divider line === */
+.divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.04);
+  margin: 14px 0 12px;
+}
+
+/* === Controls row === */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-bottom: 0;
+}
+
+.btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+.btn:hover {
+  color: rgba(255, 255, 255, 0.5);
+}
+.btn:active {
+  transform: scale(0.88);
+}
+.btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.btn-play {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: none;
+  background: #fff;
+  color: #0a0a0c;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 20px rgba(255, 255, 255, 0.06);
+}
+.btn-play:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 28px rgba(255, 255, 255, 0.1);
+}
+.btn-play:active {
+  transform: scale(0.92);
+}
+.btn-play svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  margin-left: 2px;
+}
+
+/* === Bottom bar === */
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.bottom-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bottom-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s;
+}
+.bottom-icon:hover {
+  color: rgba(255, 255, 255, 0.3);
+}
+.bottom-icon svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Progress bar */
+.progress {
+  flex: 1;
+  height: 2px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+  margin: 0 6px;
+}
+.progress::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 0;
+  height: 0;
+}
+
+.vol-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vol-wrap svg {
+  width: 12px;
+  height: 12px;
+  color: rgba(255, 255, 255, 0.1);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vol-slider {
+  width: 56px;
+  height: 2px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+.vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 0;
+  height: 0;
+}
+
+/* === Responsive === */
+@media (max-width: 400px) {
+  .card {
+    padding: 16px 16px 14px;
+    border-radius: 24px;
+  }
+  .info-title {
+    font-size: 0.9375rem;
+  }
+  .btn-play {
+    width: 48px;
+    height: 48px;
+  }
+  .btn-play svg {
+    width: 18px;
+    height: 18px;
+  }
+  .controls {
+    gap: 14px;
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+
+<div class="wrapper">
+  <div class="card">
+
+    <!-- Album art -->
+    <div class="art-wrap">
+      <div class="art">
+        <img
+          src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&q=80"
+          alt="Album cover"
+        />
+      </div>
+    </div>
+
+    <!-- Track info -->
+    <div class="info">
+      <div class="info-label">TWS</div>
+      <div class="info-title">Neon Skyline</div>
+      <div class="info-artist">Retro Dreamer, Miami Nights</div>
+    </div>
+
+    <!-- Divider -->
+    <div class="divider"></div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn" title="Previous">
+        <svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+      </button>
+
+      <button class="btn-play" id="playBtn" title="Play / Pause">
+        <svg id="playIcon" viewBox="0 0 24 24"><polygon points="8 5 19 12 8 19 8 5"/></svg>
+      </button>
+
+      <button class="btn" title="Next">
+        <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+      </button>
+    </div>
+
+    <!-- Bottom bar -->
+    <div class="bottom">
+      <div class="bottom-left">
+        <button class="bottom-icon" title="Queue">
+          <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        </button>
+        <input type="range" class="progress" min="0" max="100" value="37" />
+      </div>
+
+      <div class="vol-wrap">
+        <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        <input type="range" class="vol-slider" min="0" max="100" value="65" />
+        <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const playBtn = document.getElementById('playBtn');
+const playIcon = document.getElementById('playIcon');
+let isPlaying = false;
+
+playBtn.addEventListener('click', () => {
+  isPlaying = !isPlaying;
+  playIcon.innerHTML = isPlaying
+    ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+    : '<polygon points="8 5 19 12 8 19 8 5"/>';
+});
+</script>
+</body>
+</html>

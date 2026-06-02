@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Feel Music — Free Music Streaming & Playlist Creator | Listen Online</title>
+    <meta name="description" content="Feel Music is a free music streaming app where you can search, play, and organize your favorite songs. Create custom playlists, discover new music, and enjoy a premium listening experience." />
+    <meta name="keywords" content="free music streaming, online music player, playlist creator, listen music online, music app, YouTube music player" />
+    <meta name="author" content="Feel Music" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#121212" />
+    <link rel="canonical" href="https://feelmusic.app/" />
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="Feel Music — Free Music Streaming & Playlist Creator" />
+    <meta property="og:description" content="Search, play, and organize your favorite songs. Create custom playlists and discover new music with Feel Music." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://feelmusic.app/" />
+    <meta property="og:image" content="https://feelmusic.app/og-image.jpg" />
+    <meta property="og:site_name" content="Feel Music" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Feel Music — Free Music Streaming & Playlist Creator" />
+    <meta name="twitter:description" content="Search, play, and organize your favorite songs. Create custom playlists and discover new music." />
+    <meta name="twitter:image" content="https://feelmusic.app/og-image.jpg" />
+
+    <link rel="icon" type="image/jpeg" href="/favicon.jpg" />
+    <link rel="apple-touch-icon" href="/favicon.jpg" />
+
+    <!-- Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-XXXXXXXXXX');
+    </script>
+
+    <!-- Google AdSense -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0000000000000000"
+      crossorigin="anonymous"></script>
+
+    <script>
+      (function() {
+        try {
+          if ('fetch' in window) {
+            const originalFetch = window.fetch;
+            let currentFetch = originalFetch;
+            Object.defineProperty(window, 'fetch', {
+              get() { return currentFetch; },
+              set(val) { currentFetch = val; },
+              configurable: true,
+              enumerable: true
+            });
+          }
+        } catch (e) {
+          console.warn("Unable to define configurable window.fetch redirect descriptor:", e);
+        }
+      })();
+    </script>
+
+    <!-- JSON-LD Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Feel Music",
+      "url": "https://feelmusic.app/",
+      "description": "Free music streaming app where you can search, play, and organize your favorite songs. Create custom playlists and discover new music.",
+      "applicationCategory": "Multimedia",
+      "operatingSystem": "All",
+      "browserRequirements": "Requires JavaScript"
+    }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Feel — Feel the Music. Never Lost.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #06060a;
+      --surface: rgba(255, 255, 255, 0.04);
+      --surface-hover: rgba(255, 255, 255, 0.08);
+      --glass: rgba(255, 255, 255, 0.06);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --glass-hover: rgba(255, 255, 255, 0.12);
+      --accent: #00ff88;
+      --accent-dim: rgba(0, 255, 136, 0.15);
+      --accent-glow: rgba(0, 255, 136, 0.3);
+      --accent-soft: rgba(0, 255, 136, 0.08);
+      --text: #f0f0f0;
+      --text-secondary: rgba(255, 255, 255, 0.55);
+      --text-tertiary: rgba(255, 255, 255, 0.3);
+      --radius: 24px;
+      --radius-sm: 12px;
+      --font: 'Outfit', sans-serif;
+      --font-logo: 'Playfair Display', serif;
+      --transition: 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* ========== CINEMATIC BACKGROUND ========== */
+    .bg-scene {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .bg-scene img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: brightness(0.25) saturate(1.1) contrast(1.15);
+      transform: scale(1.05);
+      animation: slowZoom 20s ease-in-out infinite alternate;
+    }
+    @keyframes slowZoom {
+      0%   { transform: scale(1.05); }
+      100% { transform: scale(1.15); }
+    }
+
+    .bg-overlay {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(0, 255, 136, 0.08) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 40% at 20% 80%, rgba(0, 255, 136, 0.04) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 30% at 80% 20%, rgba(0, 180, 255, 0.04) 0%, transparent 50%);
+      pointer-events: none;
+    }
+
+    /* ========== LIGHT BEAMS ========== */
+    .light-beam {
+      position: absolute;
+      width: 300px;
+      height: 600px;
+      background: linear-gradient(180deg, rgba(0, 255, 136, 0.06) 0%, transparent 100%);
+      transform: rotate(25deg);
+      filter: blur(80px);
+      pointer-events: none;
+      animation: beamFloat 12s ease-in-out infinite alternate;
+    }
+    .light-beam:nth-child(1) { top: -10%; left: 10%; animation-delay: 0s; }
+    .light-beam:nth-child(2) { top: 20%; right: 15%; animation-delay: -4s; width: 200px; background: linear-gradient(180deg, rgba(0, 180, 255, 0.04) 0%, transparent 100%); }
+    .light-beam:nth-child(3) { bottom: -10%; left: 40%; animation-delay: -8s; height: 400px; }
+    @keyframes beamFloat {
+      0%   { transform: rotate(25deg) translateY(0px) translateX(0px); opacity: 0.6; }
+      100% { transform: rotate(25deg) translateY(-60px) translateX(30px); opacity: 1; }
+    }
+
+    /* ========== PARTICLES ========== */
+    .particles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .particle {
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0;
+      box-shadow: 0 0 8px var(--accent-glow);
+      animation: particleFloat 8s ease-in-out infinite;
+    }
+    @keyframes particleFloat {
+      0%   { transform: translateY(100vh) scale(0); opacity: 0; }
+      20%  { opacity: 0.6; }
+      80%  { opacity: 0.6; }
+      100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+    }
+
+    /* ========== NAV ========== */
+    .nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 40px;
+      background: linear-gradient(180deg, rgba(6, 6, 10, 0.8) 0%, transparent 100%);
+      pointer-events: none;
+    }
+    .nav > * { pointer-events: auto; }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+    .nav-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #00cc6a);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 800;
+      color: #06060a;
+      font-family: var(--font);
+    }
+    .nav-name {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .nav-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      transition: color var(--transition);
+    }
+    .nav-links a:hover { color: var(--text); }
+
+    /* ========== MAIN LAYOUT ========== */
+    .main {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      padding: 100px 40px 40px;
+      gap: 40px;
+    }
+
+    /* ========== CARDS ========== */
+    .card {
+      position: relative;
+      width: 400px;
+      min-height: 600px;
+      border-radius: var(--radius);
+      background: var(--glass);
+      backdrop-filter: blur(40px);
+      -webkit-backdrop-filter: blur(40px);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 40px 80px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      padding: 48px 40px;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow:
+        0 50px 100px rgba(0, 0, 0, 0.7),
+        0 0 60px var(--accent-dim),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius);
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 40%, transparent 60%, rgba(255,255,255,0.04) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    /* Card top decoration */
+    .card-glow {
+      position: absolute;
+      top: -80px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+      filter: blur(60px);
+      pointer-events: none;
+      opacity: 0.4;
+      transition: opacity var(--transition);
+    }
+    .card:hover .card-glow { opacity: 0.7; }
+
+    /* ========== LOGIN CARD ========== */
+    .card-login {
+      align-items: center;
+      text-align: center;
+    }
+    .logo-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, var(--accent), #00cc6a);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 800;
+      color: #06060a;
+      font-family: var(--font);
+      box-shadow: 0 12px 40px var(--accent-dim);
+      margin-bottom: 24px;
+      transition: transform var(--transition), box-shadow var(--transition);
+    }
+    .card-login:hover .logo-icon {
+      transform: scale(1.04);
+      box-shadow: 0 16px 50px var(--accent-glow);
+    }
+    .brand-name {
+      font-family: var(--font-logo);
+      font-size: 48px;
+      font-weight: 700;
+      font-style: italic;
+      line-height: 1;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, var(--text) 0%, rgba(255,255,255,0.7) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .tagline {
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--text-secondary);
+      letter-spacing: 0.3px;
+      max-width: 260px;
+      line-height: 1.5;
+      margin-bottom: 48px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      width: 100%;
+      margin-top: auto;
+    }
+
+    .btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px 32px;
+      border-radius: 60px;
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      border: none;
+      transition: all var(--transition);
+      overflow: hidden;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #00cc6a);
+      color: #06060a;
+      box-shadow: 0 4px 24px var(--accent-dim);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.01);
+      box-shadow: 0 8px 40px var(--accent-glow);
+    }
+    .btn-primary:active {
+      transform: translateY(0) scale(0.99);
+    }
+    .btn-primary::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 60px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, transparent 100%);
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+    .btn-primary:hover::after { opacity: 1; }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .btn-secondary:hover {
+      background: rgba(255,255,255,0.06);
+      border-color: rgba(255,255,255,0.25);
+      transform: translateY(-1px);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      padding: 8px;
+      border: none;
+    }
+    .btn-ghost:hover {
+      color: var(--text);
+    }
+
+    .divider {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin: 16px 0;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+    }
+
+    /* ========== SIGNUP CARD ========== */
+    .card-signup {
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(50px);
+    }
+
+    .signup-header {
+      margin-bottom: 36px;
+    }
+    .signup-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .signup-title {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+    }
+    .signup-sub {
+      font-size: 14px;
+      color: var(--text-secondary);
+      font-weight: 400;
+      line-height: 1.5;
+    }
+
+    .form {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .form-group label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .form-group input {
+      padding: 14px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 400;
+      transition: all var(--transition);
+      outline: none;
+    }
+    .form-group input::placeholder {
+      color: var(--text-tertiary);
+      font-weight: 300;
+    }
+    .form-group input:focus {
+      border-color: var(--accent);
+      background: rgba(0, 255, 136, 0.04);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+    .form-group input:-webkit-autofill {
+      -webkit-box-shadow: 0 0 0 1000px rgba(6,6,10,0.9) inset;
+      -webkit-text-fill-color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .form-footer {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .form-footer .btn {
+      width: 100%;
+    }
+
+    .btn-accent {
+      background: linear-gradient(135deg, var(--accent), #00cc6a);
+      color: #06060a;
+      box-shadow: 0 4px 24px var(--accent-dim);
+    }
+    .btn-accent:hover {
+      transform: translateY(-2px) scale(1.01);
+      box-shadow: 0 8px 40px var(--accent-glow);
+    }
+
+    .btn-icon {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-icon .mini-logo {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: linear-gradient(135deg, var(--accent), #00cc6a);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: #06060a;
+      flex-shrink: 0;
+    }
+
+    .login-link {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .login-link a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      transition: color var(--transition);
+    }
+    .login-link a:hover { color: #00ff88; text-decoration: underline; }
+
+    /* ========== RESPONSIVE ========== */
+    @media (max-width: 920px) {
+      .main {
+        flex-direction: column;
+        height: auto;
+        min-height: 100vh;
+        padding: 100px 20px 40px;
+        gap: 24px;
+        overflow-y: auto;
+      }
+      .card {
+        width: 100%;
+        max-width: 440px;
+        min-height: auto;
+        padding: 40px 28px;
+      }
+      .card-login { min-height: 480px; }
+      .card-signup { min-height: 520px; }
+      .nav { padding: 16px 20px; }
+    }
+
+    @media (max-width: 480px) {
+      .card { padding: 32px 20px; }
+      .brand-name { font-size: 36px; }
+      .signup-title { font-size: 24px; }
+    }
+
+    /* ========== SLIDE TRANSITION ========== */
+    .slide-enter {
+      opacity: 0;
+      transform: translateY(30px) scale(0.97);
+    }
+    .slide-enter-active {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* staggered children */
+    .card > * {
+      opacity: 0;
+      transform: translateY(16px);
+      animation: staggerIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .card > *:nth-child(1) { animation-delay: 0.1s; }
+    .card > *:nth-child(2) { animation-delay: 0.15s; }
+    .card > *:nth-child(3) { animation-delay: 0.2s; }
+    .card > *:nth-child(4) { animation-delay: 0.25s; }
+    .card > *:nth-child(5) { animation-delay: 0.3s; }
+    .card > *:nth-child(6) { animation-delay: 0.35s; }
+    .card > *:nth-child(7) { animation-delay: 0.4s; }
+    .card > *:nth-child(8) { animation-delay: 0.45s; }
+    .card > *:nth-child(9) { animation-delay: 0.5s; }
+
+    @keyframes staggerIn {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ========== GLOW SPOT FOLLOWS CURSOR ========== */
+    .glow-spot {
+      position: fixed;
+      width: 500px;
+      height: 500px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 255, 136, 0.04) 0%, transparent 70%);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 0;
+      transition: opacity 0.4s;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Background -->
+  <div class="bg-scene">
+    <picture>
+      <source srcset="https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=1600&q=80" media="(min-width: 1200px)" />
+      <img src="https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=1200&q=80" alt="" />
+    </picture>
+    <div class="bg-overlay"></div>
+    <div class="light-beam"></div>
+    <div class="light-beam"></div>
+    <div class="light-beam"></div>
+    <div class="particles" id="particles"></div>
+  </div>
+
+  <!-- Glow spot follower -->
+  <div class="glow-spot" id="glowSpot"></div>
+
+  <!-- Nav -->
+  <nav class="nav">
+    <a class="nav-brand" href="#">
+      <span class="nav-icon">F</span>
+      <span class="nav-name">Feel</span>
+    </a>
+    <div class="nav-links">
+      <a href="#">About</a>
+      <a href="#">Premium</a>
+      <a href="#">Support</a>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+    <!-- LOGIN CARD -->
+    <div class="card card-login" id="loginCard">
+      <div class="card-glow"></div>
+      <div class="logo-icon">F</div>
+      <h1 class="brand-name">Feel</h1>
+      <p class="tagline">Feel the Music. Never Lost.</p>
+
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="showSignup()">
+          Sign Up
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button class="btn btn-secondary" onclick="showLogin()">Log In</button>
+        <div class="divider">or continue as</div>
+        <button class="btn btn-ghost">Browse as Guest →</button>
+      </div>
+    </div>
+
+    <!-- SIGNUP CARD -->
+    <div class="card card-signup" id="signupCard">
+      <div class="card-glow"></div>
+
+      <div class="signup-header">
+        <div class="signup-label">Sign Up</div>
+        <h2 class="signup-title">Create Account</h2>
+        <p class="signup-sub">Feel the Music. Discover New Sounds.</p>
+      </div>
+
+      <form class="form" onsubmit="return false;">
+        <div class="form-group">
+          <label for="name">Name</label>
+          <input type="text" id="name" placeholder="Your full name" autocomplete="name" />
+        </div>
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" placeholder="Create a password" autocomplete="new-password" />
+        </div>
+
+        <div class="form-footer">
+          <button class="btn btn-accent btn-icon" type="submit">
+            <span class="mini-logo">F</span>
+            Create Account
+          </button>
+          <p class="login-link">
+            Already have an account? <a href="#" onclick="showLogin(); return false;">Log in</a>
+          </p>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    // Particles
+    (function() {
+      const container = document.getElementById('particles');
+      for (let i = 0; i < 40; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = Math.random() * 100 + '%';
+        p.style.width = (1 + Math.random() * 3) + 'px';
+        p.style.height = p.style.width;
+        p.style.animationDuration = (6 + Math.random() * 8) + 's';
+        p.style.animationDelay = (Math.random() * 10) + 's';
+        p.style.opacity = 0.2 + Math.random() * 0.4;
+        container.appendChild(p);
+      }
+    })();
+
+    // Glow spot following cursor
+    const spot = document.getElementById('glowSpot');
+    let spotX = -500, spotY = -500;
+    let targetX = -500, targetY = -500;
+    document.addEventListener('mousemove', (e) => {
+      targetX = e.clientX;
+      targetY = e.clientY;
+    });
+    function animateSpot() {
+      spotX += (targetX - spotX) * 0.06;
+      spotY += (targetY - spotY) * 0.06;
+      spot.style.left = spotX + 'px';
+      spot.style.top = spotY + 'px';
+      requestAnimationFrame(animateSpot);
+    }
+    animateSpot();
+
+    // Active card switching
+    const loginCard = document.getElementById('loginCard');
+    const signupCard = document.getElementById('signupCard');
+
+    function showSignup() {
+      loginCard.style.opacity = '0.4';
+      loginCard.style.transform = 'scale(0.96)';
+      signupCard.style.opacity = '1';
+      signupCard.style.transform = 'scale(1)';
+      signupCard.querySelector('input')?.focus();
+      highlight(signupCard);
+    }
+
+    function showLogin() {
+      loginCard.style.opacity = '1';
+      loginCard.style.transform = 'scale(1)';
+      signupCard.style.opacity = '0.4';
+      signupCard.style.transform = 'scale(0.96)';
+      highlight(loginCard);
+    }
+
+    function highlight(el) {
+      el.style.transition = 'none';
+      el.style.boxShadow = '0 0 80px var(--accent-dim), 0 40px 80px rgba(0,0,0,0.6)';
+      requestAnimationFrame(() => {
+        el.style.transition = '';
+        el.style.boxShadow = '';
+      });
+    }
+
+    // Form interaction
+    document.querySelector('.form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('.btn-accent');
+      const original = btn.innerHTML;
+      btn.innerHTML = '✓ Creating Account...';
+      btn.style.pointerEvents = 'none';
+      setTimeout(() => {
+        btn.innerHTML = original;
+        btn.style.pointerEvents = '';
+      }, 1500);
+    });
+  </script>
+
+</body>
+</html>

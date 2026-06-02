@@ -1,0 +1,6 @@
+{
+  "name": "Spotify Black & White",
+  "description": "A fully functional Spotify clone featuring a minimalist, premium black and white design with music playback, custom playlist creation, search, liked songs, and audio queuing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

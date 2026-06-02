@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useCallback, useRef, useEffect } from 'react';
 import {
   Play, Pause, SkipBack, SkipForward,
-  Volume2, VolumeX, Shuffle
+  Volume2, VolumeX, Shuffle, Repeat, Repeat1
 } from 'lucide-react';
 import { useMusicPlayer } from '../context/MusicPlayerContext';
 
@@ -43,6 +43,7 @@ export default function FloatingPlayer() {
     setVolume,
     toggleMute,
     toggleShuffle,
+    toggleRepeat,
   } = useMusicPlayer();
 
   const [open, setOpen] = useState(false);
@@ -347,6 +348,9 @@ export default function FloatingPlayer() {
           </button>
           <button onClick={nextSong} className="popup-ctrl">
             <SkipForward size={20} />
+          </button>
+          <button onClick={toggleRepeat} className={`popup-ctrl ${controls.isRepeat !== 'none' ? 'active' : ''}`}>
+            {controls.isRepeat === 'one' ? <Repeat1 size={20} /> : <Repeat size={20} />}
           </button>
         </div>
 

@@ -137,5 +137,113 @@ app.post('/api/youtube/search', async (req: Request, res: Response) => {
   res.json({ results: [], live: false, error: msg });
 });
 
+// ── Podcast search ──
+
+function parsePodcastDuration(dur: any): number {
+  if (!dur) return 0;
+  if (typeof dur === 'number') return dur;
+  if (typeof dur === 'string') {
+    const parts = dur.split(':').map(Number);
+    if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2]))
+      return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1]))
+      return parts[0] * 60 + parts[1];
+    const n = parseInt(dur, 10);
+    return isNaN(n) ? 0 : n;
+  }
+  return 0;
+}
+
+let _XMLParser: any = null;
+let _rssParser: any = null;
+async function getRssParser() {
+  if (!_rssParser) {
+    if (!_XMLParser) {
+      const mod = await import('fast-xml-parser');
+      _XMLParser = mod.XMLParser;
+    }
+    _rssParser = new _XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' });
+  }
+  return _rssParser;
+}
+
+const podcastCache = new Map<string, { results: any[]; ts: number }>();
+const CACHE_TTL = 30 * 60 * 1000;
+
+app.post('/api/podcasts/search', async (req: Request, res: Response) => {
+  const { query } = req.body;
+  if (!query || typeof query !== 'string') {
+    return res.status(400).json({ error: 'Missing query' });
+  }
+
+  const cached = podcastCache.get(query);
+  if (cached && Date.now() - cached.ts < CACHE_TTL) {
+    return res.json({ results: cached.results });
+  }
+
+  try {
+    const parser = await getRssParser();
+    const itRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=podcast&entity=podcast&limit=12`);
+    if (!itRes.ok) return res.json({ results: [] });
+    const itData: any = await itRes.json();
+    const itResults: any[] = itData.results || [];
+    if (!itResults.length) return res.json({ results: [] });
+
+    const results: any[] = [];
+    for (let i = 0; i < itResults.length; i += 4) {
+      const batch = itResults.slice(i, i + 4);
+      const batchResults = await Promise.allSettled(
+        batch.map(async (p: any) => {
+          try {
+            const feedRes = await fetch(p.feedUrl, {
+              signal: AbortSignal.timeout(10000),
+              headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PodcastPlayer/1.0)' },
+            });
+            const xml = await feedRes.text();
+            const parsed = parser.parse(xml);
+            const channel = parsed.rss?.channel || parsed.feed || null;
+            if (!channel) return null;
+            const items = channel.item || channel.entry || [];
+            const episodes = Array.isArray(items) ? items : [items];
+            const first = episodes[0];
+            if (!first) return null;
+
+            let audioUrl = null;
+            if (first.enclosure) audioUrl = first.enclosure['@_url'] || null;
+            if (!audioUrl && first['media:content']) {
+              const mc = first['media:content'];
+              audioUrl = mc['@_url'] || (Array.isArray(mc) ? mc[0]?.['@_url'] : null);
+            }
+            if (!audioUrl && first.link && typeof first.link === 'string') audioUrl = first.link;
+            if (!audioUrl) return null;
+
+            const epTitle = (first.title || '').trim();
+            const feedTitle = (channel.title || p.collectionName || '').trim();
+            const finalTitle = epTitle || feedTitle;
+
+            return {
+              title: finalTitle.replace(/[\[\(].*?[\]\)]/g, '').trim() || finalTitle,
+              author: p.artistName || channel['itunes:author']?.['#text'] || channel['itunes:author'] || channel.title || '',
+              coverUrl: p.artworkUrl100?.replace('100x100', '600x600') || channel['itunes:image']?.['@_href'] || '',
+              audioUrl,
+              duration: parsePodcastDuration(
+                first['itunes:duration']?.['#text'] || first['itunes:duration'] || first['media:content']?.['@_duration'] || 0
+              ),
+            };
+          } catch { return null; }
+        })
+      );
+      for (const r of batchResults) {
+        if (r.status === 'fulfilled' && r.value) results.push(r.value);
+      }
+    }
+
+    podcastCache.set(query, { results, ts: Date.now() });
+    res.json({ results });
+  } catch {
+    res.json({ results: [] });
+  }
+});
+
 // Export for Vercel
 export default app;

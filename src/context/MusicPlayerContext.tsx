@@ -110,12 +110,10 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   const [allSongs, setAllSongs] = useState<Song[]>(() => {
     try {
       const local = localStorage.getItem(scopeKey('spotify_bw_youtube_songs'));
-      const saved = local ? JSON.parse(local) : [];
-      const seeded = localStorage.getItem(scopeKey('spotify_bw_seeded'));
-      if (seeded) return saved;
-      const existingIds = new Set(saved.map((s: Song) => s.id));
-      const newSongs = SEED_SONGS.filter((s) => !existingIds.has(s.id));
-      return [...saved, ...newSongs];
+      const saved: Song[] = local ? JSON.parse(local) : [];
+      const existingIds = new Set(SEED_SONGS.map((s) => s.id));
+      const customOnly = saved.filter((s) => !existingIds.has(s.id));
+      return [...SEED_SONGS, ...customOnly];
     } catch {
       return [...SEED_SONGS];
     }

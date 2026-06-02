@@ -9,7 +9,60 @@ dotenv.config();
 const app = express();
 app.use(express.json());
 
-// YouTube search API route using Gemini API
+// ── YouTube search via YouTube Data API v3 (primary) ──
+// Requires YOUTUBE_API_KEY env var from Google Cloud Console (YouTube Data API v3 enabled)
+// Free tier: 10,000 quota units/day (~100 searches)
+async function searchYouTubeViaDataAPI(query: string): Promise<any[]> {
+  const apiKey = process.env.YOUTUBE_API_KEY;
+  if (!apiKey) return [];
+
+  const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(query)}&maxResults=5&type=video&videoEmbeddable=true&key=${apiKey}`;
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    console.log(`YouTube Data API returned ${response.status} for "${query}"`);
+    return [];
+  }
+
+  const data: any = await response.json();
+  if (!data.items || !Array.isArray(data.items)) return [];
+
+  const videoIds = data.items.map((i: any) => i.id?.videoId).filter(Boolean);
+  if (videoIds.length === 0) return [];
+
+  // Batch-fetch durations via videos/list
+  const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${videoIds.join(',')}&key=${apiKey}`;
+  const statsRes = await fetch(statsUrl);
+  const statsData: any = statsRes.ok ? await statsRes.json() : { items: [] };
+  const durationMap: Record<string, number> = {};
+  if (statsData.items) {
+    for (const item of statsData.items) {
+      durationMap[item.id] = parseISO8601Duration(item.contentDetails?.duration || 'PT0S');
+    }
+  }
+
+  return data.items.map((item: any) => {
+    const videoId = item.id?.videoId || '';
+    return {
+      title: item.snippet?.title || 'Unknown',
+      artist: item.snippet?.channelTitle || 'Unknown',
+      videoId,
+      duration: durationMap[videoId] || 180,
+      coverUrl: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+    };
+  });
+}
+
+function parseISO8601Duration(dur: string): number {
+  const match = dur.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!match) return 180;
+  const h = parseInt(match[1] || '0', 10);
+  const m = parseInt(match[2] || '0', 10);
+  const s = parseInt(match[3] || '0', 10);
+  return h * 3600 + m * 60 + s;
+}
+
+// ── YouTube search via Gemini API (fallback) ──
 let genAI: GoogleGenAI | null = null;
 function getGenAI() {
   if (!genAI && process.env.GEMINI_API_KEY) {
@@ -18,67 +71,90 @@ function getGenAI() {
   return genAI;
 }
 
+async function searchYouTubeViaGemini(query: string): Promise<any[]> {
+  const ai = getGenAI();
+  if (!ai) return [];
+
+  const prompt = `You are a YouTube search API. Search for "${query}" and return ONLY a valid JSON array of exactly 5 results. No markdown, no code blocks, no explanation. Each object in the array must have these exact fields: "title" (string), "artist" (string - channel name), "videoId" (string - YouTube video ID), "duration" (number - approximate seconds), "coverUrl" (string - "https://img.youtube.com/vi/THE_VIDEO_ID/hqdefault.jpg"). Example: [{"title":"Example Song","artist":"Channel Name","videoId":"dQw4w9WgXcQ","duration":212,"coverUrl":"https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg"}]`;
+
+  const response = await ai.models.generateContent({
+    model: "gemini-2.0-flash",
+    contents: prompt,
+  });
+
+  let text = '';
+  if (response.text) {
+    text = response.text;
+  } else if (response.candidates?.[0]?.content?.parts?.[0]?.text) {
+    text = response.candidates[0].content.parts[0].text;
+  }
+
+  if (!text) return [];
+
+  const cleanJson = text
+    .replace(/```json\s*/g, '')
+    .replace(/```\s*/g, '')
+    .replace(/```/g, '')
+    .trim();
+
+  const start = cleanJson.indexOf('[');
+  const end = cleanJson.lastIndexOf(']');
+  const jsonStr = start !== -1 && end > start ? cleanJson.substring(start, end + 1) : cleanJson;
+
+  let results = JSON.parse(jsonStr);
+  if (!Array.isArray(results)) throw new Error('Gemini did not return an array');
+
+  return results.slice(0, 5).map((v: any) => ({
+    title: v.title || 'Unknown',
+    artist: v.artist || 'Unknown',
+    videoId: v.videoId || '',
+    duration: typeof v.duration === 'number' ? v.duration : 180,
+    coverUrl: v.coverUrl || `https://img.youtube.com/vi/${v.videoId || ''}/hqdefault.jpg`,
+  }));
+}
+
+// ── Unified YouTube search endpoint ──
 app.post("/api/youtube/search", async (req: Request, res: Response) => {
   const { query } = req.body;
   if (!query || typeof query !== "string") {
     return res.status(400).json({ error: "Missing or invalid query parameter" });
   }
 
-  const ai = getGenAI();
-  if (!ai) {
-    console.log("YouTube search failed: GEMINI_API_KEY not set");
-    return res.json({ results: [], live: false, error: "GEMINI_API_KEY not configured" });
+  // Try YouTube Data API first, then Gemini, then give up
+  const errors: string[] = [];
+
+  // Attempt 1: YouTube Data API v3
+  if (process.env.YOUTUBE_API_KEY) {
+    try {
+      const results = await searchYouTubeViaDataAPI(query);
+      if (results.length > 0) {
+        return res.json({ results, live: true, source: 'youtube-api' });
+      }
+    } catch (e: any) {
+      errors.push(`YouTube Data API: ${e.message}`);
+      console.log(`YouTube Data API error for "${query}": ${e.message}`);
+    }
   }
 
-  try {
-    const prompt = `You are a YouTube search API. Search for "${query}" and return ONLY a valid JSON array of exactly 5 results. No markdown, no code blocks, no explanation. Each object in the array must have these exact fields: "title" (string), "artist" (string - channel name), "videoId" (string - YouTube video ID), "duration" (number - approximate seconds), "coverUrl" (string - "https://img.youtube.com/vi/THE_VIDEO_ID/hqdefault.jpg"). Example: [{"title":"Example Song","artist":"Channel Name","videoId":"dQw4w9WgXcQ","duration":212,"coverUrl":"https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg"}]`;
-
-    const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
-      contents: prompt,
-    });
-
-    let text = '';
-    if (response.text) {
-      text = response.text;
-    } else if (response.candidates?.[0]?.content?.parts?.[0]?.text) {
-      text = response.candidates[0].content.parts[0].text;
+  // Attempt 2: Gemini API
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const results = await searchYouTubeViaGemini(query);
+      if (results.length > 0) {
+        return res.json({ results, live: true, source: 'gemini' });
+      }
+    } catch (e: any) {
+      errors.push(`Gemini: ${e.message}`);
+      console.log(`Gemini error for "${query}": ${e.message}`);
     }
-
-    if (!text) {
-      console.log(`YouTube search: empty response from Gemini for "${query}"`);
-      return res.json({ results: [], live: false });
-    }
-
-    const cleanJson = text
-      .replace(/```json\s*/g, '')
-      .replace(/```\s*/g, '')
-      .replace(/```/g, '')
-      .trim();
-
-    const start = cleanJson.indexOf('[');
-    const end = cleanJson.lastIndexOf(']');
-    const jsonStr = start !== -1 && end > start ? cleanJson.substring(start, end + 1) : cleanJson;
-
-    let results = JSON.parse(jsonStr);
-
-    if (!Array.isArray(results)) {
-      throw new Error('Gemini did not return an array');
-    }
-
-    results = results.slice(0, 5).map((v: any) => ({
-      title: v.title || 'Unknown',
-      artist: v.artist || 'Unknown',
-      videoId: v.videoId || '',
-      duration: typeof v.duration === 'number' ? v.duration : 180,
-      coverUrl: v.coverUrl || `https://img.youtube.com/vi/${v.videoId || ''}/hqdefault.jpg`,
-    }));
-
-    res.json({ results, live: true });
-  } catch (error: any) {
-    console.log(`YouTube search failed for "${query}": ${error?.message || error}`);
-    res.json({ results: [], live: false });
   }
+
+  // Both failed
+  const msg = errors.length > 0
+    ? `Search failed: ${errors.join('; ')}`
+    : 'No search API configured. Set YOUTUBE_API_KEY or GEMINI_API_KEY.';
+  console.log(`YouTube search failed for "${query}": ${msg}`);
+  res.json({ results: [], live: false, error: msg });
 });
 
 // Helper to parse podcast duration (HH:MM:SS, MM:SS, or seconds) into seconds

@@ -25,6 +25,7 @@ export default function MainContent() {
     isSearchingYoutube,
     youtubeError,
     searchTerm,
+    searchYoutube,
     registerYoutubeSong,
     addToQueue,
     createPlaylist,
@@ -55,8 +56,35 @@ export default function MainContent() {
   const [playlistNameDraft, setPlaylistNameDraft] = useState('');
   const [showSearchSongs, setShowSearchSongs] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [playlistSearchResults, setPlaylistSearchResults] = useState<any[]>([]);
+  const [isSearchingPlaylistSongs, setIsSearchingPlaylistSongs] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [playlistToDelete, setPlaylistToDelete] = useState<string | null>(null);
+
+  // Playlist search: YouTube search when typing in "Search songs" modal
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setPlaylistSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setIsSearchingPlaylistSongs(true);
+      try {
+        const res = await fetch('/api/youtube/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: searchQuery }),
+        });
+        const data = await res.json();
+        setPlaylistSearchResults(data.results || []);
+      } catch {
+        setPlaylistSearchResults([]);
+      } finally {
+        setIsSearchingPlaylistSongs(false);
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const greeting = useMemo(() => {
     const hours = new Date().getHours();
@@ -556,13 +584,6 @@ className="w-full h-full object-cover object-center grayscale brightness-75 tran
           }
         };
 
-        const filteredSearchSongs = searchQuery.trim()
-          ? allSongs.filter((s) =>
-              s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-              s.artist.toLowerCase().includes(searchQuery.toLowerCase())
-            )
-          : [];
-
         return (
           <div className="animate-fade-in flex flex-col">
             {/* Header */}
@@ -769,29 +790,52 @@ className="w-full h-full object-cover object-center grayscale brightness-75 tran
                     </div>
                   </div>
                   <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-1">
-                    {filteredSearchSongs.length === 0 && searchQuery.trim() && (
+                    {isSearchingPlaylistSongs && (
+                      <div className="flex items-center justify-center py-8">
+                        <Loader size={20} className="text-white animate-spin mr-2" />
+                        <span className="text-sm text-[#b3b3b3]">Searching...</span>
+                      </div>
+                    )}
+                    {!isSearchingPlaylistSongs && playlistSearchResults.length === 0 && searchQuery.trim() && (
                       <p className="text-sm text-[#b3b3b3] text-center py-8">No songs found</p>
                     )}
                     {searchQuery.trim() === '' && (
                       <p className="text-sm text-[#b3b3b3] text-center py-8">Type to search songs</p>
                     )}
-                    {filteredSearchSongs.map((song) => {
-                      const alreadyAdded = playlist.songs.includes(song.id);
+                    {playlistSearchResults.map((result: any, idx: number) => {
+                      const songId = result.videoId ? `yt-${result.videoId}` : `yt-${Date.now()}-${idx}`;
+                      const alreadyAdded = playlist.songs.includes(songId);
                       return (
-                        <div key={song.id} className={`flex items-center gap-3 p-2 rounded-lg transition-colors ${alreadyAdded ? 'opacity-50' : 'hover:bg-[#212121]'}`}>
+                        <div key={songId} className={`flex items-center gap-3 p-2 rounded-lg transition-colors ${alreadyAdded ? 'opacity-50' : 'hover:bg-[#212121]'}`}>
                           <div className="w-10 h-10 rounded overflow-hidden bg-[#212121] shrink-0">
-                            <img src={song.coverUrl} className="w-full h-full object-cover object-center" alt="" referrerPolicy="no-referrer" />
+                            <img src={result.coverUrl} className="w-full h-full object-cover object-center grayscale" alt="" referrerPolicy="no-referrer" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-white truncate">{song.title}</p>
-                            <p className="text-xs text-[#b3b3b3] truncate">{song.artist}</p>
+                            <p className="text-sm font-semibold text-white truncate">{result.title}</p>
+                            <p className="text-xs text-[#b3b3b3] truncate">{result.artist}</p>
                           </div>
-                          <span className="text-xs font-mono text-[#b3b3b3]">{formatTime(song.duration)}</span>
+                          <span className="text-xs font-mono text-[#b3b3b3]">{formatTime(result.duration)}</span>
                           {alreadyAdded ? (
                             <span className="text-xs text-[#b3b3b3] px-2">Added</span>
                           ) : (
                             <button
-                              onClick={() => addSongToPlaylist(playlist.id, song.id)}
+                              onClick={() => {
+                                const song: Song = {
+                                  id: songId,
+                                  title: result.title || 'Unknown Track',
+                                  artist: result.artist || '',
+                                  album: 'Stream',
+                                  duration: result.duration || 0,
+                                  url: '',
+                                  coverUrl: result.coverUrl || '',
+                                  genre: 'stream',
+                                  plays: 0,
+                                  isYouTube: true,
+                                  ...(result.videoId ? { videoId: result.videoId } : {}),
+                                };
+                                registerYoutubeSong(song);
+                                addSongToPlaylist(playlist.id, song.id);
+                              }}
                               className="text-xs font-bold bg-white hover:bg-[#e6e6e6] text-black px-3 py-1.5 rounded-full transition-all shrink-0"
                             >
                               Add

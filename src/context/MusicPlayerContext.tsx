@@ -190,8 +190,13 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
     isMuted: false
   });
 
-  // Audio HTML5 Object Ref
+  // Audio HTML5 Object Ref — created once on mount, never recreated
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const isPlayingRef = useRef(false);
+  const controlsRef = useRef(controls);
+  const queueRef = useRef<Song[]>([]);
+  const playContextRef = useRef<Song[]>([]);
+  const currentSongRef = useRef<Song | null>(null);
 
   // Seed data on first load
   useEffect(() => {
@@ -278,7 +283,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   } = useYouTubePlayer('yt-player-placeholder', {
     onStateChange: (data) => {
       if (data === 0) {
-        handleTrackEnd();
+        handleTrackEndRef.current();
       } else if (data === 1) {
         setIsPlaying(true);
       } else if (data === 2) {
@@ -294,16 +299,21 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
     },
   });
 
-  // Audio HTML5 setup
+  // Keep refs in sync with latest state (avoids stale closures in event handlers)
+  isPlayingRef.current = isPlaying;
+  controlsRef.current = controls;
+  queueRef.current = queue;
+  playContextRef.current = playContext;
+  currentSongRef.current = currentSong;
+
+  // Audio HTML5 setup — created ONCE on mount, never recreated
   useEffect(() => {
     const audio = new Audio();
     audioRef.current = audio;
 
     const onPlay = () => setIsPlaying(true);
     const onPause = () => setIsPlaying(false);
-    const onEnded = () => {
-      handleTrackEnd();
-    };
+    const onEnded = () => handleTrackEndRef.current();
     const onTimeUpdate = () => {
       if (!audio.paused && audio.duration) {
         setControls((prev) => ({
@@ -336,10 +346,13 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       audio.removeEventListener('loadedmetadata', onLoadedMetadata);
       audioRef.current = null;
     };
-  }, [currentSong]); // Sync metadata when currentSong updates
+  }, []); // empty deps = mount only
+
+  // Ref-based handleTrackEnd (avoids stale closure in onEnded)
+  const handleTrackEndRef = useRef(handleTrackEnd);
+  handleTrackEndRef.current = handleTrackEnd;
 
   // Unified Mutual Exclusion Synchronization Effect
-
   useEffect(() => {
     if (!currentSong) return;
 
@@ -347,14 +360,9 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
 
     const playHtml5Audio = () => {
       if (isYtReady && ytPlayerRef.current) {
-        try {
-          ytPause();
-        } catch (e) {
-          console.warn('YT player pause execution failed on HTML5 transition:', e);
-        }
+        try { ytPause(); } catch (_) {}
       }
 
-      // 2. Control HTML5 audio
       if (audioRef.current) {
         const streamUrl = currentSong.url || `https://www.soundhelix.com/examples/mp3/SoundHelix-Song-${((currentSong.title.length % 12) + 1)}.mp3`;
         const isSameSrc = audioRef.current.src === streamUrl;
@@ -377,9 +385,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
 
     if (isYtTrack) {
       if (isYtReady && ytPlayerRef.current) {
-        if (audioRef.current) {
-          audioRef.current.pause();
-        }
+        if (audioRef.current) audioRef.current.pause();
 
         const targetVideoId = currentSong.videoId || '';
         const isSameVideo = loadedVideoIdRef.current === targetVideoId;
@@ -401,13 +407,11 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
             }
           }
         } catch (e) {
-          console.warn('YT player synchronization command failed, falling back to HTML5:', e);
+          console.warn('YT player sync failed, fallback to HTML5:', e);
           playHtml5Audio();
         }
       }
-      // else: YT player not ready yet — wait; effect re-runs when isYtReady becomes true
     } else {
-      // Standard HTML5 Audio Mode
       playHtml5Audio();
     }
   }, [currentSong, isPlaying, isYtReady]);

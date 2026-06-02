@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Song, Playlist, ViewState, PlayerControls } from '../types';
 import { useYouTubePlayer } from '../hooks/useYouTubePlayer';
-import { ALL_SONGS as SEED_SONGS, SEED_PLAYLISTS } from '../data/songs';
+import { SEED_PLAYLISTS } from '../data/songs';
 import { scopeKey } from '../utils/storage';
 
 interface MusicPlayerContextType {
@@ -106,16 +106,13 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   // Search State
   const [searchTerm, setSearchTerm] = useState<string>('');
 
-  // Dynamic Songs Catalog (seed + custom stream registrations)
+  // Dynamic Songs Catalog (user-added YouTube songs)
   const [allSongs, setAllSongs] = useState<Song[]>(() => {
     try {
       const local = localStorage.getItem(scopeKey('spotify_bw_youtube_songs'));
-      const saved: Song[] = local ? JSON.parse(local) : [];
-      const existingIds = new Set(SEED_SONGS.map((s) => s.id));
-      const customOnly = saved.filter((s) => !existingIds.has(s.id));
-      return [...SEED_SONGS, ...customOnly];
+      return local ? JSON.parse(local) : [];
     } catch {
-      return [...SEED_SONGS];
+      return [];
     }
   });
 
@@ -196,15 +193,10 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   const playContextRef = useRef<Song[]>([]);
   const currentSongRef = useRef<Song | null>(null);
 
-  // Seed data on first load
+  // Seed playlists on first load
   useEffect(() => {
     const seeded = localStorage.getItem(scopeKey('spotify_bw_seeded'));
     if (!seeded) {
-      setAllSongs((prev) => {
-        const existingIds = new Set(prev.map((s) => s.id));
-        const newSongs = SEED_SONGS.filter((s) => !existingIds.has(s.id));
-        return newSongs.length > 0 ? [...prev, ...newSongs] : prev;
-      });
       setPlaylists((prev) => {
         const existingIds = new Set(prev.map((p) => p.id));
         const newPlaylists = SEED_PLAYLISTS

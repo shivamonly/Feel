@@ -7,7 +7,26 @@ import { XMLParser } from "fast-xml-parser";
 dotenv.config();
 
 const app = express();
+
+// CORS - allow all origins (safe for public deployment)
+app.use((_req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Content-Type');
+  if (_req.method === 'OPTIONS') return res.sendStatus(200);
+  next();
+});
+
 app.use(express.json());
+
+// Health check endpoint
+app.get("/api/health", (_req: Request, res: Response) => {
+  res.json({
+    status: 'ok',
+    youtubeApiKey: !!process.env.YOUTUBE_API_KEY,
+    geminiApiKey: !!process.env.GEMINI_API_KEY,
+  });
+});
 
 // ── YouTube search via YouTube Data API v3 (primary) ──
 // Requires YOUTUBE_API_KEY env var from Google Cloud Console (YouTube Data API v3 enabled)

@@ -1,7 +1,7 @@
 import express, { Request, Response } from "express";
 import path from "path";
 import dotenv from "dotenv";
-import ytSearch from "yt-search";
+import { GoogleGenAI } from "@google/genai";
 import { XMLParser } from "fast-xml-parser";
 
 dotenv.config();
@@ -9,29 +9,53 @@ dotenv.config();
 const app = express();
 app.use(express.json());
 
-// YouTube search API route using yt-search
+// YouTube search API route using Gemini API
+let genAI: GoogleGenAI | null = null;
+function getGenAI() {
+  if (!genAI && process.env.GEMINI_API_KEY) {
+    genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  }
+  return genAI;
+}
+
 app.post("/api/youtube/search", async (req: Request, res: Response) => {
   const { query } = req.body;
   if (!query || typeof query !== "string") {
     return res.status(400).json({ error: "Missing or invalid query parameter" });
   }
 
-  try {
-    console.log(`Searching YouTube for: "${query}"`);
-    const searchResult = await ytSearch(query);
-    const videos = searchResult.videos.slice(0, 5);
+  const ai = getGenAI();
+  if (!ai) {
+    return res.json({ results: [], live: false, error: "GEMINI_API_KEY not configured" });
+  }
 
-    const results = videos.map((v) => ({
-      title: v.title,
-      artist: v.author.name,
-      videoId: v.videoId,
-      duration: v.duration.seconds,
-      coverUrl: `https://img.youtube.com/vi/${v.videoId}/hqdefault.jpg`,
+  try {
+    const prompt = `Search YouTube for "${query}" and return exactly 5 results as a JSON array. Each item must have: title (string), artist (string - channel name), videoId (string), duration (number - seconds), coverUrl (string - "https://img.youtube.com/vi/{videoId}/hqdefault.jpg"). Return ONLY the JSON array, no markdown, no code blocks.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.0-flash",
+      contents: prompt,
+    });
+
+    const text = response.text || '';
+    const cleanJson = text.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+    let results = JSON.parse(cleanJson);
+
+    if (!Array.isArray(results)) {
+      throw new Error('Gemini did not return an array');
+    }
+
+    results = results.slice(0, 5).map((v: any) => ({
+      title: v.title || 'Unknown',
+      artist: v.artist || 'Unknown',
+      videoId: v.videoId || '',
+      duration: typeof v.duration === 'number' ? v.duration : 180,
+      coverUrl: v.coverUrl || `https://img.youtube.com/vi/${v.videoId || ''}/hqdefault.jpg`,
     }));
 
     res.json({ results, live: true });
   } catch (error: any) {
-    console.log(`yt-search failed for "${query}": ${error?.message || error}. Returning empty.`);
+    console.log(`YouTube search failed for "${query}": ${error?.message || error}`);
     res.json({ results: [], live: false });
   }
 });

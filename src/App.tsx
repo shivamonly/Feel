@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { HelmetProvider } from 'react-helmet-async';
+import { Analytics } from '@vercel/analytics/react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import MainContent from './components/MainContent';
@@ -83,6 +84,7 @@ export default function App() {
 
   return (
     <HelmetProvider>
+      <Analytics />
       <GoogleOAuthProvider clientId={clientId}>
         <MusicPlayerProvider key={userKey}>
           <LanguageProvider>
